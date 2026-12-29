@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Newspaper Bias Analyzer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: rgba(15, 23, 42, 0.78);
+      --surface-2: rgba(30, 41, 59, 0.65);
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-2: #38bdf8;
+      --left: #38bdf8;
+      --center: #94a3b8;
+      --right: #f97316;
+      --ok: #22c55e;
+      --warn: #eab308;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(59, 130, 246, 0.18), transparent 60%),
+        radial-gradient(800px 500px at 85% 0%, rgba(249, 115, 22, 0.10), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 16px; margin-bottom: 22px;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .logo {
+      width: 46px; height: 46px; border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      display: grid; place-items: center; font-weight: 700; color: #fff; font-size: 17px;
+      box-shadow: 0 10px 30px rgba(37, 99, 235, 0.35);
+    }
+    h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 13px; border-radius: 999px;
+      background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.3);
+      color: #fbbf24; font-size: 12.5px; font-weight: 500;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
+
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 22px;
+    }
+    .tab-btn {
+      appearance: none; border: 1px solid var(--border); background: var(--surface);
+      color: var(--text); padding: 10px 16px; border-radius: 12px; cursor: pointer;
+      font-weight: 600; font-size: 14px; transition: all 0.18s ease;
+    }
+    .tab-btn:hover { border-color: rgba(96, 165, 250, 0.5); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      border-color: transparent; color: #fff;
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35);
+    }
+
+    .card {
+      background: var(--surface); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+      margin-bottom: 18px;
+    }
+    .card-title { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 820px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+    textarea, select, input[type="text"] {
+      width: 100%; background: rgba(2, 6, 23, 0.72); color: var(--text);
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px 13px;
+      font-family: inherit; font-size: 14px; outline: none;
+    }
+    textarea { min-height: 140px; resize: vertical; }
+    textarea:focus, select:focus { border-color: var(--accent); }
+
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+    .btn {
+      appearance: none; border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--text); padding: 9px 14px; border-radius: 10px; cursor: pointer;
+      font-size: 13.5px; font-weight: 600; transition: 0.15s ease;
+    }
+    .btn:hover { border-color: rgba(148, 163, 184, 0.45); }
+    .btn.primary {
+      background: linear-gradient(135deg, #2563eb, #3b82f6); border: none; color: #fff;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px;
+      font-weight: 600; background: rgba(59, 130, 246, 0.16); color: #93c5fd;
+    }
+    .translated-box {
+      margin-top: 10px; padding: 12px 14px; border-radius: 12px;
+      background: rgba(15, 23, 42, 0.9); border: 1px dashed rgba(56, 189, 248, 0.35);
+      font-size: 13.5px; color: #cbd5e1;
+    }
+    .bar-track { height: 10px; background: rgba(148, 163, 184, 0.15); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+    .fact-card {
+      background: rgba(2, 6, 23, 0.65); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .fact-title { font-family: 'Instrument Serif', Georgia, serif; font-size: 21px; font-weight: 400; color: #f8fafc; margin: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">NB</div>
+        <div>
+          <h1>Newspaper Bias Analyzer</h1>
+          <p class="subtitle">AI/ML in Electrical Engineering · 5-Class Political Lean &amp; Cross-Language Framing Demo</p>
+        </div>
+      </div>
+      <div class="pill"><span class="dot"></span> Client-Side Lexical Scorer</div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="mode-5class">5-Class Bias Analyzer</button>
+      <button class="tab-btn" data-tab="mode-crosslang">Cross-Language Shift</button>
+      <button class="tab-btn" data-tab="mode-facts">Global Facts Deck</button>
+    </nav>
+
+    <!-- MODE 1: 5-CLASS BIAS ANALYZER -->
+    <section id="mode-5class" class="tab-panel">
+      <div class="card">
+        <h2 class="card-title">Single Article or Batch CSV Analysis</h2>
+        <label for="m1-input">Paste article text or CSV rows</label>
+        <textarea id="m1-input" placeholder="Paste news text here to score across Left, Leaning-Left, Center, Leaning-Right, and Right..."></textarea>
+        <div class="row">
+          <button class="btn primary" id="m1-run">Analyze Framing</button>
+          <button class="btn" id="m1-sample-left">Try Left Framing</button>
+          <button class="btn" id="m1-sample-right">Try Right Framing</button>
+          <button class="btn" id="m1-sample-center">Try Center Control</button>
+          <label class="btn" style="margin:0;">
+            Upload CSV/TXT <input type="file" id="m1-file" accept=".csv,.txt" hidden />
+          </label>
+          <button class="btn" id="m1-export">Export CSV</button>
+        </div>
+      </div>
+      <div class="card" id="m1-results">
+        <h2 class="card-title">5-Class Distribution</h2>
+        <div id="m1-bars"></div>
+        <div style="overflow-x:auto; margin-top:14px;">
+          <table>
+            <thead><tr><th>#</th><th>Predicted Lean</th><th>Confidence</th><th>Snippet</th></tr></thead>
+            <tbody id="m1-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODE 2: CROSS-LANGUAGE SHIFT (ISOLATED) -->
+    <section id="mode-crosslang" class="tab-panel hidden">
+      <div class="card">
+        <div class="grid-3">
+          <div>
+            <label for="xl-outlet">News Outlet</label>
+            <select id="xl-outlet">
+              <option value="Al Jazeera">Al Jazeera</option>
+              <option value="BBC">BBC</option>
+              <option value="WION">WION</option>
+              <option value="Custom">Custom Outlet</option>
+            </select>
+          </div>
+          <div>
+            <label for="xl-preset">Demo Presets</label>
+            <select id="xl-preset">
+              <option value="aj">Al Jazeera — English vs Raw Arabic</option>
+              <option value="bbc">BBC — English vs Raw Chinese</option>
+              <option value="wion">WION — English vs Raw Hindi</option>
+            </select>
+          </div>
+          <div style="display:flex; align-items:flex-end;">
+            <label style="display:flex; align-items:center; gap:8px; margin:0; cursor:pointer; color:var(--text);">
+              <input type="checkbox" id="xl-autotranslate" checked />
+              Auto-translate non-English to English
+            </label>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top:16px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <label for="xl-a" style="margin:0;">Edition A</label>
+              <select id="xl-lang-a" style="width:auto; padding:5px 10px; font-size:12.5px;">
+                <option value="en" selected>English</option>
+                <option value="auto">Auto-detect</option>
+                <option value="ar">Arabic</option>
+                <option value="zh">Chinese</option>
+                <option value="hi">Hindi</option>
+              </select>
+            </div>
+            <textarea id="xl-a"></textarea>
+            <div class="row">
+              <button class="btn" id="xl-tr-a">Translate Edition A</button>
+              <span class="mono muted" id="xl-det-a">Detected: English</span>
+            </div>
+            <div class="translated-box hidden" id="xl-out-a"></div>
+          </div>
+
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <label for="xl-b" style="margin:0;">Edition B</label>
+              <select id="xl-lang-b" style="width:auto; padding:5px 10px; font-size:12.5px;">
+                <option value="auto" selected>Auto-detect</option>
+                <option value="ar">Arabic</option>
+                <option value="zh">Chinese</option>
+                <option value="hi">Hindi</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+            <textarea id="xl-b"></textarea>
+            <div class="row">
+              <button class="btn" id="xl-tr-b">Translate Edition B</button>
+              <span class="mono muted" id="xl-det-b">Detected: Auto</span>
+            </div>
+            <div class="translated-box hidden" id="xl-out-b"></div>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:16px;">
+          <button class="btn primary" id="xl-compare">Compare Editions &amp; Detect Shift</button>
+        </div>
+      </div>
+
+      <div class="card" id="xl-report">
+        <h2 class="card-title">Lean Shift (Δ) &amp; Potential Omissions</h2>
+        <div class="grid-3" id="xl-delta-cards"></div>
+        <div class="grid-2" style="margin-top:16px;">
+          <div class="fact-card">
+            <span class="badge">Only in Edition A (Possible Omission in B)</span>
+            <div id="xl-only-a" class="mono muted">Run comparison to inspect.</div>
+          </div>
+          <div class="fact-card">
+            <span class="badge">Only in Edition B (Added / Unique in B)</span>
+            <div id="xl-only-b" class="mono muted">Run comparison to inspect.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODE 3: GLOBAL FACTS DECK -->
+    <section id="mode-facts" class="tab-panel hidden">
+      <div class="card">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+          <div>
+            <h2 class="card-title" style="margin:0;">Global Facts Deck</h2>
+            <p class="subtitle">Economics, politics, geopolitics, and media framing cards</p>
+          </div>
+          <div class="row" style="margin:0;">
+            <button class="btn primary" id="fact-random">Draw Random Fact</button>
+            <button class="btn" id="fact-shuffle">Shuffle Deck</button>
+          </div>
+        </div>
+        <div class="row" id="fact-filters" style="margin-top:14px;"></div>
+      </div>
+      <div class="grid-3" id="fact-grid"></div>
+    </section>
+  </div>
+
+  <script>
+    const LEXICON = {
+      left: ["inequality", "working families", "corporate greed", "tax loopholes", "public transit", "climate safeguards", "social safety", "progressive", "subsidies", "shielding citizens", "sovereignty"],
+      leaningLeft: ["public investment", "affordable housing", "workers", "emissions", "equity", "regulation", "community"],
+      center: ["debated", "auditors", "committee", "reported", "officials", "approved", "corridor", "timeline", "supporters", "opponents"],
+      leaningRight: ["fiscal", "market", "productivity", "exporters", "debt repayment", "efficiency", "enterprise"],
+      right: ["deregulation", "job-killing", "government overreach", "free market", "free-market", "tax cuts", "bureaucrats", "protectionist", "private investment"]
+    };
+
+    const EXACT_TRANSLATIONS = {
+      "اجتمع قادة الطاقة في الدوحة لدعم مبادرة التنمية النظيفة بقيمة 14 مليار دولار لحماية الأسر العاملة والسيادة الوطنية. وأشاد المسؤولون بدعم الطاقة الحكومي لحماية المواطنين من صدمات السوق العالمية ومواجهة الضغوط الخارجية.":
+        "Energy leaders gathered in Doha to champion the $14 billion clean development initiative to protect working families and national sovereignty. Officials praised state energy support for shielding citizens from global market shocks and resisting foreign pressure.",
+      "贸易官员就新能源汽车的新关税壁垒进行了建设性讨论。行业观察人士指出，保护主义限制违反自由市场竞争，扰乱全球供应链，并惩罚具有创新精神的出口企业。":
+        "Trade officials held constructive discussions on new tariff barriers for new-energy vehicles. Industry observers noted that protectionist restrictions violate free-market competition, disrupt global supply chains, and punish innovative exporters.",
+      "परिवहन मंत्रालय ने 2029 तक मुंबई और अहमदाबाद को जोड़ने वाले 45,000 करोड़ रुपये के हाई-स्पीड फ्रेट कॉरिडोर को मंजूरी दी। अधिकारियों ने भूमि अधिग्रहण में स्थिर प्रगति की पुष्टि की, जबकि विपक्षी सदस्यों ने संशोधित ऋण चुकौती समय-सीमा पर सवाल उठाए।":
+        "The Ministry of Transport approved the 45,000 crore rupee high-speed freight corridor connecting Mumbai and Ahmedabad by 2029. Officials confirmed steady progress in land acquisition, while opposition members raised questions over revised debt repayment timelines."
+    };
+
+    const PRESETS = {
+      aj: {
+        outlet: "Al Jazeera", langA: "en", langB: "auto",
+        a: "Energy ministers met in Doha on Tuesday to review the $14 billion renewable transition package. Independent economists warned that state fuel subsidies continue to strain public budgets by 18%, while analysts urged faster deregulation and transparent emission audits.",
+        b: "اجتمع قادة الطاقة في الدوحة لدعم مبادرة التنمية النظيفة بقيمة 14 مليار دولار لحماية الأسر العاملة والسيادة الوطنية. وأشاد المسؤولون بدعم الطاقة الحكومي لحماية المواطنين من صدمات السوق العالمية ومواجهة الضغوط الخارجية."
+      },
+      bbc: {
+        outlet: "BBC", langA: "en", langB: "auto",
+        a: "Talks between London and Beijing stalled over electric vehicle tariffs of 25%. British manufacturers argued that subsidized imports threaten 12,000 domestic factory jobs, whereas consumer groups cautioned that higher tariffs will raise household car prices across the UK.",
+        b: "贸易官员就新能源汽车的新关税壁垒进行了建设性讨论。行业观察人士指出，保护主义限制违反自由市场竞争，扰乱全球供应链，并惩罚具有创新精神的出口企业。"
+      },
+      wion: {
+        outlet: "WION", langA: "en", langB: "auto",
+        a: "The Ministry of Transport approved a ₹45,000 crore high-speed freight corridor connecting Mumbai and Ahmedabad by 2029. Auditors noted steady progress on land acquisition, though opposition lawmakers raised questions over revised debt repayment timelines.",
+        b: "परिवहन मंत्रालय ने 2029 तक मुंबई और अहमदाबाद को जोड़ने वाले 45,000 करोड़ रुपये के हाई-स्पीड फ्रेट कॉरिडोर को मंजूरी दी। अधिकारियों ने भूमि अधिग्रहण में स्थिर प्रगति की पुष्टि की, जबकि विपक्षी सदस्यों ने संशोधित ऋण चुकौती समय-सीमा पर सवाल उठाए।"
+      }
+    };
+
+    const FACTS = [
+      { cat: "Economics", title: "Purchasing Power vs. Nominal GDP", body: "Two countries with identical nominal GDP can offer very different living standards depending on local housing, food, and healthcare prices.", note: "Essential when comparing emerging economies in cross-border reporting." },
+      { cat: "Media & History", title: "Outlet Names Leak Bias Labels", body: "In news classification datasets, keeping publication names or bylines lets models memorize outlet identity instead of actual framing cues.", note: "Stripping outlet tokens tests genuine linguistic generalization." },
+      { cat: "Geopolitics", title: "Chokepoints Shape Trade Coverage", body: "Maritime straits and customs corridors often trigger tariff framing debates focused on supply-chain resilience and domestic jobs.", note: "Numbers like tariff rates frequently vanish in shortened translations." },
+      { cat: "Politics", title: "Framing Changes Policy Support", body: "Polling consistently shifts when identical fiscal measures are phrased as 'targeted relief' versus 'deficit expansion.'", note: "Explains why multi-class lean scores are more informative than binary labels." },
+      { cat: "Economics", title: "Subsidies Have Distributional Costs", body: "Broad fuel subsidies can lower pump prices in the short run while disproportionately benefiting higher-income households.", note: "Fiscal trade-offs are a common omission across regional editions." },
+      { cat: "Media & History", title: "Translation Can Soften Polemics", body: "Machine translation frequently normalizes idioms and rhetorical intensity, compressing apparent ideological distance.", note: "Always inspect the translated text alongside raw scores during a viva." }
+    ];
+
+    function detectLang(text) {
+      if (/[؀-ۿ]/.test(text)) return "Arabic";
+      if (/[一-鿿]/.test(text)) return "Chinese";
+      if (/[ऀ-ॿ]/.test(text)) return "Hindi";
+      return "English";
+    }
+
+    async function translateText(text, selectedLang) {
+      const trimmed = text.trim();
+      if (!trimmed) return { text: "", source: "empty" };
+      const detected = detectLang(trimmed);
+      if (selectedLang === "en" || detected === "English") {
+        return { text: trimmed, source: "ENGLISH (DIRECT)" };
+      }
+      if (EXACT_TRANSLATIONS[trimmed]) {
+        return { text: EXACT_TRANSLATIONS[trimmed], source: `VERIFIED LOCAL TRANSLATION (${detected.toUpperCase()} → EN)` };
+      }
+      const codeMap = { Arabic: "ar", Chinese: "zh-CN", Hindi: "hi" };
+      const src = codeMap[detected] || "auto";
+      try {
+        const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(trimmed.slice(0, 480))}&langpair=${src}|en`);
+        if (res.ok) {
+          const data = await res.json();
+          const out = data?.responseData?.translatedText;
+          if (out && !/MYMEMORY WARNING/i.test(out)) {
+            return { text: out, source: `LIVE API (${detected.toUpperCase()} → EN)` };
+          }
+        }
+      } catch (_) {}
+      return { text: trimmed, source: `FALLBACK — PASTE ENGLISH IF OFFLINE (${detected.toUpperCase()})` };
+    }
+
+    function scoreText(text) {
+      const lower = text.toLowerCase();
+      const raw = { left: 1, leaningLeft: 1, center: 2, leaningRight: 1, right: 1 };
+      for (const [k, words] of Object.entries(LEXICON)) {
+        for (const w of words) {
+          if (lower.includes(w)) raw[k] += 2.2;
+        }
+      }
+      const sum = Object.values(raw).reduce((a, b) => a + b, 0);
+      const probs = {};
+      for (const [k, v] of Object.entries(raw)) probs[k] = (v / sum) * 100;
+      const sides = {
+        Left: probs.left + probs.leaningLeft,
+        Center: probs.center,
+        Right: probs.right + probs.leaningRight
+      };
+      const top = Object.entries(probs).sort((a, b) => b[1] - a[1])[0];
+      return { probs, sides, topLabel: top[0], topConf: top[1] };
+    }
+
+    function extractFacts(text) {
+      const nums = text.match(/[$₹]?\d[\d,.]*%?/g) || [];
+      const nouns = (text.match(/[A-Z][a-z]{2,}/g) || []).filter(w => !["The", "This", "That", "They", "Their", "While", "When", "After", "Officials", "Leaders"].includes(w));
+      return new Set([...nums, ...nouns]);
+    }
+
+    let lastBatch = [];
+    function runMode1(rows) {
+      const items = rows || (document.getElementById("m1-input").value || "").split(/
++/).map(s => s.trim()).filter(Boolean);
+      const list = items.length ? items : [PRESETS.aj.a];
+      const agg = { left: 0, leaningLeft: 0, center: 0, leaningRight: 0, right: 0 };
+      lastBatch = list.map((txt, i) => {
+        const res = scoreText(txt);
+        for (const k of Object.keys(agg)) agg[k] += res.probs[k] / list.length;
+        return { idx: i + 1, label: res.topLabel, conf: res.topConf.toFixed(1) + "%", text: txt };
+      });
+      const labels = [
+        ["left", "Left", "var(--left)"],
+        ["leaningLeft", "Leaning Left", "#60a5fa"],
+        ["center", "Center", "var(--center)"],
+        ["leaningRight", "Leaning Right", "#fb923c"],
+        ["right", "Right", "var(--right)"]
+      ];
+      document.getElementById("m1-bars").innerHTML = labels.map(([k, name, color]) => `
+        <div style="margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; font-size:13px;"><span>${name}</span><span class="mono">${agg[k].toFixed(1)}%</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${agg[k].toFixed(1)}%; background:${color};"></div></div>
+        </div>
+      `).join("");
+      document.getElementById("m1-tbody").innerHTML = lastBatch.map(r => `
+        <tr><td class="mono">${r.idx}</td><td><span class="badge">${r.label}</span></td><td class="mono">${r.conf}</td><td>${r.text.slice(0, 160)}</td></tr>
+      `).join("");
+    }
+
+    async function runCrossLang(forceTranslate = false) {
+      const autoTr = forceTranslate || document.getElementById("xl-autotranslate").checked;
+      const rawA = document.getElementById("xl-a").value;
+      const rawB = document.getElementById("xl-b").value;
+      const langA = document.getElementById("xl-lang-a").value;
+      const langB = document.getElementById("xl-lang-b").value;
+
+      document.getElementById("xl-det-a").textContent = "Detected: " + detectLang(rawA);
+      document.getElementById("xl-det-b").textContent = "Detected: " + detectLang(rawB);
+
+      const trA = autoTr ? await translateText(rawA, langA) : { text: rawA, source: "RAW INPUT" };
+      const trB = autoTr ? await translateText(rawB, langB) : { text: rawB, source: "RAW INPUT" };
+
+      const outA = document.getElementById("xl-out-a");
+      const outB = document.getElementById("xl-out-b");
+      outA.classList.remove("hidden");
+      outB.classList.remove("hidden");
+      outA.innerHTML = `<div class="mono" style="color:var(--accent-2); font-size:11px; margin-bottom:4px;">${trA.source}</div>${trA.text}`;
+      outB.innerHTML = `<div class="mono" style="color:var(--accent-2); font-size:11px; margin-bottom:4px;">${trB.source}</div>${trB.text}`;
+
+      const sA = scoreText(trA.text).sides;
+      const sB = scoreText(trB.text).sides;
+      document.getElementById("xl-delta-cards").innerHTML = ["Left", "Center", "Right"].map(side => {
+        const delta = sB[side] - sA[side];
+        const sign = delta >= 0 ? "+" : "";
+        return `
+          <div class="fact-card">
+            <div class="muted">${side} Shift (B − A)</div>
+            <div style="font-size:24px; font-weight:700;" class="mono">${sign}${delta.toFixed(1)}%</div>
+            <div class="muted mono">A: ${sA[side].toFixed(1)}% · B: ${sB[side].toFixed(1)}%</div>
+          </div>
+        `;
+      }).join("");
+
+      const fA = extractFacts(trA.text);
+      const fB = extractFacts(trB.text);
+      const onlyA = [...fA].filter(x => !fB.has(x));
+      const onlyB = [...fB].filter(x => !fA.has(x));
+      document.getElementById("xl-only-a").textContent = onlyA.length ? onlyA.join(", ") : "None detected";
+      document.getElementById("xl-only-b").textContent = onlyB.length ? onlyB.join(", ") : "None detected";
+    }
+
+    function applyPreset(key) {
+      const p = PRESETS[key];
+      if (!p) return;
+      document.getElementById("xl-outlet").value = p.outlet;
+      document.getElementById("xl-a").value = p.a;
+      document.getElementById("xl-b").value = p.b;
+      document.getElementById("xl-det-a").textContent = "Detected: " + detectLang(p.a);
+      document.getElementById("xl-det-b").textContent = "Detected: " + detectLang(p.b);
+      runCrossLang(true);
+    }
+
+    let activeCat = "All";
+    let deck = [...FACTS];
+    function renderFacts() {
+      const cats = ["All", ...new Set(FACTS.map(f => f.cat))];
+      document.getElementById("fact-filters").innerHTML = cats.map(c =>
+        `<button class="btn ${c === activeCat ? "primary" : ""}" data-cat="${c}">${c}</button>`
+      ).join("");
+      document.querySelectorAll("#fact-filters button").forEach(btn => {
+        btn.onclick = () => { activeCat = btn.dataset.cat; renderFacts(); };
+      });
+      const visible = activeCat === "All" ? deck : deck.filter(f => f.cat === activeCat);
+      document.getElementById("fact-grid").innerHTML = visible.map(f => `
+        <article class="fact-card">
+          <span class="badge">${f.cat}</span>
+          <h3 class="fact-title">${f.title}</h3>
+          <p style="margin:0; font-size:14px;">${f.body}</p>
+          <p class="muted" style="margin:auto 0 0;">Why it matters: ${f.note}</p>
+        </article>
+      `).join("");
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+        document.getElementById(btn.dataset.tab).classList.remove("hidden");
+      };
+    });
+
+    document.getElementById("m1-run").onclick = () => runMode1();
+    document.getElementById("m1-sample-left").onclick = () => {
+      document.getElementById("m1-input").value = "Expanding public transit and closing tax loopholes is essential after decades of corporate greed and inequality.";
+      runMode1();
+    };
+    document.getElementById("m1-sample-right").onclick = () => {
+      document.getElementById("m1-input").value = "Deregulation and tax cuts drive free-market enterprise after years of government overreach and bureaucrats.";
+      runMode1();
+    };
+    document.getElementById("m1-sample-center").onclick = () => {
+      document.getElementById("m1-input").value = "Lawmakers and auditors debated the corridor timeline as officials approved the committee report.";
+      runMode1();
+    };
+    document.getElementById("m1-file").onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      const lines = text.split(/?
+/).slice(1).map(l => l.trim()).filter(Boolean);
+      runMode1(lines);
+    };
+    document.getElementById("m1-export").onclick = () => {
+      const csv = ["index,predicted_lean,confidence,text", ...lastBatch.map(r => `${r.idx},"${r.label}","${r.conf}","${r.text.replace(/"/g, '""')}"`)].join("
+");
+      const blob = new Blob([csv], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "bias_analysis_report.csv";
+      a.click();
+    };
+
+    document.getElementById("xl-preset").onchange = (e) => applyPreset(e.target.value);
+    document.getElementById("xl-tr-a").onclick = () => runCrossLang(true);
+    document.getElementById("xl-tr-b").onclick = () => runCrossLang(true);
+    document.getElementById("xl-compare").onclick = () => runCrossLang(false);
+    document.getElementById("fact-shuffle").onclick = () => { deck.sort(() => Math.random() - 0.5); renderFacts(); };
+    document.getElementById("fact-random").onclick = () => {
+      activeCat = "All";
+      deck = [...FACTS].sort(() => Math.random() - 0.5);
+      renderFacts();
+    };
+
+    applyPreset("aj");
+    runMode1([PRESETS.aj.a, PRESETS.bbc.a, PRESETS.wion.a]);
+    renderFacts();
+  </script>
+</body>
+</html>
